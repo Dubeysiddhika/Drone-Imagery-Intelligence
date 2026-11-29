@@ -207,6 +207,48 @@ describe("ImageDetectionWorkbench", () => {
     expect(container.querySelector(".detection-class-7")).toBeTruthy();
   });
 
+  it("allows GPS-free localization to be explicitly enabled", async () => {
+    render(<MemoryRouter><ImageDetectionWorkbench /></MemoryRouter>);
+    chooseImage();
+    const localizationToggle = screen.getByRole("checkbox", {
+      name: /Also run GPS-free UAV-VisLoc localization/,
+    });
+    expect(localizationToggle).not.toBeChecked();
+    fireEvent.click(localizationToggle);
+    fireEvent.click(screen.getByRole("button", { name: "Upload and analyze" }));
+
+    await screen.findByText("Detection complete. Results were returned by the backend.");
+    expect(processImageIntelligence).toHaveBeenCalledWith(42, "visdrone10_yolo11n", true);
+  });
+
+  it("selects an available model when the preferred VisDrone10 weights are missing", async () => {
+    vi.mocked(getAvailableModels).mockResolvedValue([
+      {
+        model_id: "baseline",
+        model_name: "YOLO11n",
+        model_version: "drone_person_vehicle",
+        framework: "Ultralytics YOLO",
+        class_count: 2,
+        weights_available: true,
+      },
+    ]);
+    render(<MemoryRouter><ImageDetectionWorkbench /></MemoryRouter>);
+
+    await waitFor(() => {
+      expect((screen.getByLabelText("Detection model") as HTMLSelectElement).value)
+        .toBe("baseline");
+    });
+  });
+
+  it("blocks uploads when the backend has no trained model checkpoint", async () => {
+    vi.mocked(getAvailableModels).mockResolvedValue([]);
+    render(<MemoryRouter><ImageDetectionWorkbench /></MemoryRouter>);
+    chooseImage();
+
+    expect(await screen.findByText(/No usable model checkpoint is available/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Upload and analyze" })).toBeDisabled();
+  });
+
   it("sends the ten-class selection, shows its status and renders all class labels", async () => {
     render(<MemoryRouter><ImageDetectionWorkbench /></MemoryRouter>);
 
