@@ -213,7 +213,7 @@ describe("ImageDetectionWorkbench", () => {
     const localizationToggle = screen.getByRole("checkbox", {
       name: /Also run GPS-free UAV-VisLoc localization/,
     });
-    expect(localizationToggle).not.toBeChecked();
+    expect((localizationToggle as HTMLInputElement).checked).toBe(false);
     fireEvent.click(localizationToggle);
     fireEvent.click(screen.getByRole("button", { name: "Upload and analyze" }));
 
@@ -246,7 +246,7 @@ describe("ImageDetectionWorkbench", () => {
     chooseImage();
 
     expect(await screen.findByText(/No usable model checkpoint is available/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Upload and analyze" })).toBeDisabled();
+    expect((screen.getByRole("button", { name: "Upload and analyze" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("sends the ten-class selection, shows its status and renders all class labels", async () => {
