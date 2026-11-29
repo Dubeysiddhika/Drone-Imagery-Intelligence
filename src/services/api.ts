@@ -538,7 +538,7 @@ export async function uploadImage(
 export async function processImageIntelligence(
 	imageId: number,
 	modelVersion: DetectionModelVersion = "visdrone10_yolo11n",
-	runLocalization = true,
+	runLocalization = false,
 ): Promise<ImageIntelligenceResponse> {
 	const response = await api.post<ImageIntelligenceResponse>(
 		`/api/intelligence/images/${imageId}/process`,
