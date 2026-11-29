@@ -193,7 +193,7 @@ describe("ImageDetectionWorkbench", () => {
 
     await screen.findByText("Detection complete. Results were returned by the backend.");
     expect(uploadImage).toHaveBeenCalledWith(file, expect.any(Function), undefined);
-    expect(processImageIntelligence).toHaveBeenCalledWith(42, "visdrone10_yolo11n", true);
+    expect(processImageIntelligence).toHaveBeenCalledWith(42, "visdrone10_yolo11n", false);
     expect(screen.getAllByText("awning-tricycle").length).toBeGreaterThan(0);
     expect(screen.getAllByText("87.5%").length).toBeGreaterThan(0);
 
@@ -218,7 +218,7 @@ describe("ImageDetectionWorkbench", () => {
     fireEvent.click(screen.getByRole("button", { name: "Upload and analyze" }));
 
     await screen.findByText("Detection complete. Results were returned by the backend.");
-    expect(processImageIntelligence).toHaveBeenCalledWith(42, "visdrone10_yolo11n", true);
+    expect(processImageIntelligence).toHaveBeenCalledWith(42, "visdrone10_yolo11n", false);
     expect(screen.getAllByText("awning-tricycle").length).toBeGreaterThan(0);
     expect(screen.getAllByText("87.5%").length).toBeGreaterThan(0);
     for (const className of visdrone10Response.classes ?? []) {
@@ -307,7 +307,7 @@ describe("ImageDetectionWorkbench", () => {
     chooseImage();
     fireEvent.click(screen.getByRole("button", { name: "Upload and analyze" }));
 
-    expect(await screen.findByText("Running image detection and eligible GPS-free localization…")).toBeTruthy();
+    expect(await screen.findByText("Running object detection…")).toBeTruthy();
     resolveDetection(intelligenceResponse);
     await screen.findByText("Detection complete. Results were returned by the backend.");
   });
