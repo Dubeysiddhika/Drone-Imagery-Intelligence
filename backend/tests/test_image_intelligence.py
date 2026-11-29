@@ -131,8 +131,10 @@ class ImageIntelligenceApiTests(unittest.TestCase):
             "detection_count": 0,
             "detections": [],
         }
-        with patch.object(analysis, "detect_image", return_value=detection_output) as detect, \\
-                patch("app.routes.intelligence.uav_visloc.localize_uploaded_image") as localize:
+        with (
+            patch.object(analysis, "detect_image", return_value=detection_output) as detect,
+            patch("app.routes.intelligence.uav_visloc.localize_uploaded_image") as localize,
+        ):
             response = self.client.post(f"/api/intelligence/images/{self.image_id}/process")
         self.assertEqual(response.status_code, 200, response.text)
         result = response.json()
@@ -149,11 +151,13 @@ class ImageIntelligenceApiTests(unittest.TestCase):
             "detection_count": 0,
             "detections": [],
         }
-        with patch.object(analysis, "detect_image", return_value=detection_output), \\
-                patch(
-                    "app.routes.intelligence.uav_visloc.localize_uploaded_image",
-                    side_effect=HTTPException(status_code=503, detail="Index unavailable"),
-                ):
+        with (
+            patch.object(analysis, "detect_image", return_value=detection_output),
+            patch(
+                "app.routes.intelligence.uav_visloc.localize_uploaded_image",
+                side_effect=HTTPException(status_code=503, detail="Index unavailable"),
+            ),
+        ):
             response = self.client.post(
                 f"/api/intelligence/images/{self.image_id}/process?run_localization=true"
             )
@@ -171,11 +175,13 @@ class ImageIntelligenceApiTests(unittest.TestCase):
             "detection_count": 0,
             "detections": [],
         }
-        with patch.object(analysis, "detect_image", return_value=detection_output), \\
-                patch(
-                    "app.routes.intelligence.uav_visloc.localize_uploaded_image",
-                    side_effect=RuntimeError("unexpected localization issue"),
-                ):
+        with (
+            patch.object(analysis, "detect_image", return_value=detection_output),
+            patch(
+                "app.routes.intelligence.uav_visloc.localize_uploaded_image",
+                side_effect=RuntimeError("unexpected localization issue"),
+            ),
+        ):
             response = self.client.post(
                 f"/api/intelligence/images/{self.image_id}/process?run_localization=true"
             )
