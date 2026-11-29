@@ -113,7 +113,7 @@ export default function ImageDetectionWorkbench({
   const [classFilter, setClassFilter] = useState("all");
   const [sortByConfidence, setSortByConfidence] = useState(false);
   const [zoom, setZoom] = useState(1);
-  const [autoLocalize, setAutoLocalize] = useState(true);
+  const [autoLocalize, setAutoLocalize] = useState(false);
   const [intelligence, setIntelligence] = useState<ImageIntelligenceResponse | null>(null);
 
   useEffect(() => {
@@ -140,8 +140,20 @@ export default function ImageDetectionWorkbench({
               value: model.model_id,
               label: `${model.model_name} · ${model.class_count} classes`,
             }));
-          if (options.length) setAvailableModelOptions(options);
+          setAvailableModelOptions(options);
+          if (options.length) {
+            setModelVersion((current) => (
+              options.some((option) => option.value === current)
+                ? current
+                : options.find((option) => option.value === "visdrone10_yolo11n")?.value ?? options[0].value
+            ));
+          } else {
+            setHistoryError(
+              "No trained detection model weights are available. Add the baseline or VisDrone10 checkpoint and restart the backend.",
+            );
+          }
         } else if (active) {
+          setAvailableModelOptions([]);
           setHistoryError(getApiErrorMessage(modelResult.reason));
         }
         if (surveyResult.status === "fulfilled") setSurveys(surveyResult.value);
@@ -457,6 +469,11 @@ export default function ImageDetectionWorkbench({
                 <span>Supplied checkpoint metrics report mAP50 32.9% and mAP50–95 18.3%; these have not been independently reproduced.</span>
               </p>
             )}
+            {availableModelOptions.length === 0 && (
+              <p className="history-error" role="alert">
+                No usable model checkpoint is available. Upload is disabled until a trained model weight is configured.
+              </p>
+            )}
           </div>
 
           <div className="model-selector-block">
@@ -735,7 +752,7 @@ export default function ImageDetectionWorkbench({
           {phase === "detecting" && (
             <div className="workflow-message workflow-processing" role="status">
               <LoaderCircle size={17} className="spin" />
-              <span>Running image detection and eligible GPS-free localization…</span>
+              <span>Running object detection…</span>
             </div>
           )}
           {phase === "complete" && (
@@ -757,7 +774,7 @@ export default function ImageDetectionWorkbench({
                 type="button"
                 className="workbench-primary-button"
                 onClick={() => void uploadAndAnalyze()}
-                disabled={isBusy}
+                disabled={isBusy || availableModelOptions.length === 0}
               >
                 {phase === "uploading" ? <LoaderCircle size={16} className="spin" /> : <CloudUpload size={16} />}
                 {phase === "uploading" ? "Uploading…" : "Upload and analyze"}
@@ -789,7 +806,7 @@ export default function ImageDetectionWorkbench({
             {file && !metadata && (
               <label className="intelligence-localization-toggle">
                 <input type="checkbox" checked={autoLocalize} onChange={(event) => setAutoLocalize(event.currentTarget.checked)} />
-                Run GPS-free UAV-VisLoc for verified dataset images
+                Also run GPS-free UAV-VisLoc localization for verified dataset images (optional)
               </label>
             )}
           </div>

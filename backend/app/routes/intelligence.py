@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import json
+import logging
 import math
 from datetime import datetime
 from io import BytesIO, StringIO
@@ -26,6 +27,7 @@ from . import analysis, uav_visloc
 from .images import _dataset_match_dict, _uploaded_file_path
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 def _json(value: str | None, fallback):
@@ -248,7 +250,7 @@ def get_image_intelligence(image_id: int, db: Session = Depends(get_db)):
 def process_image_intelligence(
     image_id: int,
     model_version: str = Query(default="visdrone10_yolo11n"),
-    run_localization: bool = Query(default=True),
+    run_localization: bool = Query(default=False),
     db: Session = Depends(get_db),
 ):
     image = db.query(DroneImage).filter(DroneImage.id == image_id).first()
@@ -262,6 +264,14 @@ def process_image_intelligence(
             uav_visloc.localize_uploaded_image(image_id, mode="gps_free", db=db)
         except HTTPException as error:
             localization_error = {"status": "failed", "message": str(error.detail)}
+        except Exception:
+            # Detection is already persisted at this point. A localization/index
+            # failure must not turn a successful detection into a failed upload.
+            logger.exception("Optional UAV-VisLoc localization failed for image %s", image_id)
+            localization_error = {
+                "status": "failed",
+                "message": "UAV-VisLoc localization failed; object-detection results are still available.",
+            }
     result = _build_intelligence(image_id, db)
     result["detection_run_response"] = detection_result
     if not run_localization:

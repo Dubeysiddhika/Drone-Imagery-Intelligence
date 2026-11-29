@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from PIL import Image
 from sqlalchemy import create_engine
@@ -122,6 +122,75 @@ class ImageIntelligenceApiTests(unittest.TestCase):
         self.assertEqual(pdf_export.status_code, 200)
         self.assertTrue(pdf_export.content.startswith(b"%PDF"))
 
+
+    def test_process_endpoint_skips_localization_by_default_for_matched_image(self):
+        detection_output = {
+            "image_id": self.image_id,
+            "model_name": "YOLO11n VisDrone10",
+            "model_version": "visdrone10_yolo11n",
+            "detection_count": 0,
+            "detections": [],
+        }
+        with (
+            patch.object(analysis, "detect_image", return_value=detection_output) as detect,
+            patch("app.routes.intelligence.uav_visloc.localize_uploaded_image") as localize,
+        ):
+            response = self.client.post(f"/api/intelligence/images/{self.image_id}/process")
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()
+        self.assertEqual(result["detection_run_response"]["detection_count"], 0)
+        self.assertEqual(result["localization"]["status"], "skipped_by_request")
+        detect.assert_called_once()
+        localize.assert_not_called()
+
+    def test_localization_http_failure_does_not_hide_detection_output(self):
+        detection_output = {
+            "image_id": self.image_id,
+            "model_name": "YOLO11n VisDrone10",
+            "model_version": "visdrone10_yolo11n",
+            "detection_count": 0,
+            "detections": [],
+        }
+        with (
+            patch.object(analysis, "detect_image", return_value=detection_output),
+            patch(
+                "app.routes.intelligence.uav_visloc.localize_uploaded_image",
+                side_effect=HTTPException(status_code=503, detail="Index unavailable"),
+            ),
+        ):
+            response = self.client.post(
+                f"/api/intelligence/images/{self.image_id}/process?run_localization=true"
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()
+        self.assertEqual(result["detection_run_response"]["detection_count"], 0)
+        self.assertEqual(result["localization"]["status"], "failed")
+        self.assertIn("Index unavailable", result["localization"]["message"])
+
+    def test_unexpected_localization_failure_does_not_hide_detection_output(self):
+        detection_output = {
+            "image_id": self.image_id,
+            "model_name": "YOLO11n VisDrone10",
+            "model_version": "visdrone10_yolo11n",
+            "detection_count": 0,
+            "detections": [],
+        }
+        with (
+            patch.object(analysis, "detect_image", return_value=detection_output),
+            patch(
+                "app.routes.intelligence.uav_visloc.localize_uploaded_image",
+                side_effect=RuntimeError("unexpected localization issue"),
+            ),
+        ):
+            response = self.client.post(
+                f"/api/intelligence/images/{self.image_id}/process?run_localization=true"
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()
+        self.assertEqual(result["detection_run_response"]["detection_count"], 0)
+        self.assertEqual(result["localization"]["status"], "failed")
+        self.assertIn("still available", result["localization"]["message"])
+
     def test_process_endpoint_does_not_localize_unmatched_image(self):
         with self.sessions() as session:
             image = session.get(DroneImage, self.image_id)
@@ -133,7 +202,7 @@ class ImageIntelligenceApiTests(unittest.TestCase):
                 patch("app.routes.intelligence.uav_visloc.localize_uploaded_image") as localize:
             response = self.client.post(f"/api/intelligence/images/{self.image_id}/process")
         self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.json()["localization"]["status"], "not_applicable")
+        self.assertEqual(response.json()["localization"]["status"], "skipped_by_request")
         detect.assert_called_once()
         localize.assert_not_called()
 

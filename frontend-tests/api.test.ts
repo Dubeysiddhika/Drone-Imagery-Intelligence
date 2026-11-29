@@ -26,9 +26,27 @@ vi.mock("axios", () => ({
   },
 }));
 
-import { getAuthErrorMessage, getStoredDetections, listImages, resolveApiBaseUrl, runDetection } from "../src/services/api";
+import { getAuthErrorMessage, getStoredDetections, listImages, processImageIntelligence, resolveApiBaseUrl, runDetection } from "../src/services/api";
 
 const { get, post } = mocks;
+
+describe("processImageIntelligence", () => {
+  beforeEach(() => {
+    post.mockReset();
+    post.mockResolvedValue({ data: { detection: { detections: [] } } });
+  });
+
+  it("does not start CPU-heavy UAV-VisLoc localization by default", async () => {
+    await processImageIntelligence(42);
+
+    expect(post).toHaveBeenCalledWith(
+      "/api/intelligence/images/42/process",
+      undefined,
+      { params: { model_version: "visdrone10_yolo11n", run_localization: false }, timeout: 240_000 },
+    );
+  });
+});
+
 
 describe("runDetection", () => {
   beforeEach(() => {
