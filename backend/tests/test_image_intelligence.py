@@ -202,7 +202,7 @@ class ImageIntelligenceApiTests(unittest.TestCase):
                 patch("app.routes.intelligence.uav_visloc.localize_uploaded_image") as localize:
             response = self.client.post(f"/api/intelligence/images/{self.image_id}/process")
         self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.json()["localization"]["status"], "not_applicable")
+        self.assertEqual(response.json()["localization"]["status"], "skipped_by_request")
         detect.assert_called_once()
         localize.assert_not_called()
 
